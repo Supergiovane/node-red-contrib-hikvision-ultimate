@@ -3,7 +3,7 @@
 [![Donate via PayPal](https://img.shields.io/badge/Donate-PayPal-blue.svg?style=flat-square)](https://www.paypal.me/techtoday)
 
 <p>
-<b>Version 1.4.5</b> December 2026<br/>
+<b>Version 1.4.6</b> December 2026<br/>
 - NEW: Picture and PTZ nodes have a <b>Trigger</b> option: act only when msg.payload is true (default), or with any message.<br/>
 - NEW: Picture, PTZ, XML and Device Status nodes have an <b>Input msg</b> option: put the input message in msg.previousInputMessage (default), or keep its properties and add the node's result to it (<a href="https://github.com/Supergiovane/node-red-contrib-hikvision-ultimate/issues/107">#107</a>).<br/>
 - Picture node: msg.previousInputMessage is now the message that asked for that picture, not the last message received. PTZ and XML nodes now pass the input message in msg.previousInputMessage too.<br/>
