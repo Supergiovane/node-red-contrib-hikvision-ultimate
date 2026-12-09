@@ -7,7 +7,8 @@
 			server: { type: "Hikvision-config", required: true },
 			xmlText: { value: "" },
 			path: { value: "" },
-			method: { value: "PUT" }
+			method: { value: "PUT" },
+			inputMessageMode: { value: "previousInputMessage" }
 		},
 		inputs: 1,
 		outputs: 1,
@@ -74,6 +75,13 @@
         <input type="text" id="node-input-name" placeholder="Name">
     </div>
 	<div class="form-row">
+        <label for="node-input-inputMessageMode"><i class="fa fa-sign-in"></i> Input msg</label>
+		<select id="node-input-inputMessageMode">
+			<option value="previousInputMessage">Put it in msg.previousInputMessage (DEFAULT)</option>
+			<option value="merge">Keep its properties and add the response</option>
+		</select>
+	</div>
+	<div class="form-row">
         <label for="node-input-method"><i class="fa fa-tasks"></i> Method</label>
 		<select id="node-input-method">
 			<option value="PUT">PUT (Default)</option>
@@ -103,6 +111,11 @@
 	</p>
 	<p>
 		The node sends XML to your device. You can override these properties by msg input from flow. See the README on gitHub.
+	</p>
+	<p>
+		<b>Input msg</b>: what to do with the message that sent the request.<br/>
+		<i>Put it in msg.previousInputMessage</i>: the response is a new message, the input message is in <code>msg.previousInputMessage</code>.<br/>
+		<i>Keep its properties and add the response</i>: the output is the input message, with <code>payload</code> (the response) and <code>topic</code> (if the node has a name) set by the node.
 	</p>
 	
 </script>

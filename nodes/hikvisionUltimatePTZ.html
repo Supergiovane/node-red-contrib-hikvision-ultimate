@@ -8,7 +8,9 @@
 				server: { type: "Hikvision-config", required: true },
 				channelID: { value: "1" },
 				PTZPreset: { value: "1" },
-				waitForCameraPositionReached: { value: false }
+				waitForCameraPositionReached: { value: false },
+				trigger: { value: "true" },
+				inputMessageMode: { value: "previousInputMessage" }
 			},
 		inputs: 1,
 		outputs: 2,
@@ -68,6 +70,20 @@
 	<div class="form-row">
         <label for="node-input-topic"><i class="fa fa-tasks"></i> Node topic</label>
         <input type="text" id="node-input-topic" placeholder="Node's own topic">
+	</div>
+	<div class="form-row">
+        <label for="node-input-trigger"><i class="fa fa-bolt"></i> Trigger</label>
+		<select id="node-input-trigger">
+			<option value="true">msg.payload = true (DEFAULT)</option>
+			<option value="any">Any message</option>
+		</select>
+	</div>
+	<div class="form-row">
+        <label for="node-input-inputMessageMode"><i class="fa fa-sign-in"></i> Input msg</label>
+		<select id="node-input-inputMessageMode">
+			<option value="previousInputMessage">Put it in msg.previousInputMessage (DEFAULT)</option>
+			<option value="merge">Keep its properties and add the result</option>
+		</select>
 	</div>
 	<div class="form-row">
         <label for="node-input-channelID"><i class="fa fa-tasks"></i> Camera</label>
@@ -156,6 +172,12 @@
 		</p>
 		<p>
 			PIN 2 reports connection/request errors in both modes.
+		</p>
+		<p>
+			<b>Trigger</b>: move the camera when <code>msg.payload</code> is <code>true</code> (or an object with <code>channelID</code>/<code>PTZPreset</code>), or with any message.<br/>
+			<b>Input msg</b>: what to do with the message that moved the camera.<br/>
+			<i>Put it in msg.previousInputMessage</i>: the output is a new message, the input message is in <code>msg.previousInputMessage</code>.<br/>
+			<i>Keep its properties and add the result</i>: the output is the input message, with <code>payload</code>, <code>channelID</code>, <code>PTZPreset</code>, the camera position and <code>topic</code> (if the node has one) set by the node.
 		</p>
 			
 </script>

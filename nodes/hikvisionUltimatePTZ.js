@@ -1,4 +1,6 @@
 module.exports = function (RED) {
+	const { normalizeInputMessageMode, normalizeTrigger, withInputMessage } = require("./utils/inputMessage");
+
 	function hikvisionUltimatePTZ(config) {
 		RED.nodes.createNode(this, config);
 		var node = this;
@@ -20,6 +22,9 @@ module.exports = function (RED) {
 		node.PTZPreset = (config.PTZPreset === null || config.PTZPreset === undefined) ? "1" : config.PTZPreset;
 		node.channelID = (config.channelID === null || config.channelID === undefined) ? "1" : config.channelID;
 		node.waitForCameraPositionReached = config.waitForCameraPositionReached === true || config.waitForCameraPositionReached === "true";
+		// 09/12/2026 Input message handling and trigger (issue #107)
+		node.inputMessageMode = normalizeInputMessageMode(config.inputMessageMode);
+		node.trigger = normalizeTrigger(config.trigger);
 		node.activeOperation = null;
 		node.timerPollPosition = null;
 		node.operationCounter = 0;
@@ -68,7 +73,7 @@ module.exports = function (RED) {
 				msg.cameraPositionReached = true;
 				msg.cameraPosition = RED.util.cloneMessage(position);
 			}
-			return msg;
+			return node.activeOperation !== null ? withInputMessage(node.inputMessageMode, node.activeOperation.originalMsg, msg) : msg;
 		}
 
 		function buildErrorMessage(errorDescription) {
@@ -82,7 +87,7 @@ module.exports = function (RED) {
 				msg.PTZPreset = node.activeOperation.PTZPreset;
 				msg.waitForCameraPositionReached = node.activeOperation.waitForCameraPositionReached;
 			}
-			return msg;
+			return node.activeOperation !== null ? withInputMessage(node.inputMessageMode, node.activeOperation.originalMsg, msg) : msg;
 		}
 
 		function createOperation(waitForCameraPositionReached, originalMsg) {
@@ -291,26 +296,21 @@ module.exports = function (RED) {
 			this.on('input', function (msg) {
 				if (msg === null || msg === undefined) return;
 				abortActiveOperation("Cancelled previous PTZ wait because a new input was received");
-				if (msg.hasOwnProperty("payload") && msg.hasOwnProperty("payload") !== null && msg.hasOwnProperty("payload") !== undefined) {
-					if (typeof msg.payload === "boolean" && msg.payload === true) {
-					let operation = createOperation(node.waitForCameraPositionReached, msg);
-					node.activeOperation = operation;
-					logDebug(`Recall PTZ preset ${node.PTZPreset} on channel ${node.channelID} (boolean trigger, wait mode ${operation.waitForCameraPositionReached})`);
-					if (operation.waitForCameraPositionReached) requestCurrentPosition(operation, "readingInitialPosition");
-					else recallPTZ(operation);
-					} else if (typeof msg.payload === "object" && msg.payload !== null) {
-						// Set the preset via input msg
-						if (msg.payload.hasOwnProperty("channelID")) node.channelID = msg.payload.channelID;
-						if (msg.payload.hasOwnProperty("PTZPreset")) node.PTZPreset = msg.payload.PTZPreset;
-						node.setNodeStatus({ fill: "green", shape: "dot", text: "Preset passed by msg input." });
-					let operation = createOperation(node.waitForCameraPositionReached, msg);
-					node.activeOperation = operation;
-					logDebug(`Recall PTZ with payload overrides: channel ${node.channelID} preset ${node.PTZPreset} (wait mode ${operation.waitForCameraPositionReached})`);
-					if (operation.waitForCameraPositionReached) requestCurrentPosition(operation, "readingInitialPosition");
-					else recallPTZ(operation);
+				// 09/12/2026 Trigger: payload true (or an object with the preset), or any message (issue #107)
+				const payloadIsObject = typeof msg.payload === "object" && msg.payload !== null;
+				if (payloadIsObject && (msg.payload.hasOwnProperty("channelID") || msg.payload.hasOwnProperty("PTZPreset"))) {
+					// Set the preset via input msg
+					if (msg.payload.hasOwnProperty("channelID")) node.channelID = msg.payload.channelID;
+					if (msg.payload.hasOwnProperty("PTZPreset")) node.PTZPreset = msg.payload.PTZPreset;
+					node.setNodeStatus({ fill: "green", shape: "dot", text: "Preset passed by msg input." });
+				} else if (!(msg.payload === true || payloadIsObject || node.trigger === "any")) {
+					return;
 				}
-			}
-
+				let operation = createOperation(node.waitForCameraPositionReached, msg);
+				node.activeOperation = operation;
+				logDebug(`Recall PTZ preset ${node.PTZPreset} on channel ${node.channelID} (wait mode ${operation.waitForCameraPositionReached})`);
+				if (operation.waitForCameraPositionReached) requestCurrentPosition(operation, "readingInitialPosition");
+				else recallPTZ(operation);
 		});
 
 		// Recalls the PTZ

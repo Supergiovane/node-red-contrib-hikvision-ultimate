@@ -51,7 +51,8 @@ For NVR/DVR, pleas remember to select "Notify Alarm Center" in the event window,
 
 - Select up to **64 devices**: Camera/NVR, AX Pro, Doorbell, ANPR, Speaker or Access Control. Global configurations and configurations scoped to the current flow/subflow are available. The **Devices** list shows each device on one line with its checkbox, name and connection details; hover over shortened text to read the full details.
 - Default settings: a check one second after deploy, then **30 seconds** after each completed cycle; **5 seconds** total timeout per device; offline after **2 consecutive failed checks**. A successful check restores availability immediately.
-- An input message starts a check. Set the interval to **0** for input-only operation. Concurrent triggers are coalesced, with at most four requests in progress. Devices have a minimum five-second gap between checks; HTTP 401/403/429/503 applies a 30-second pause, including manual triggers.
+- An input message starts a check. Set the interval to **0** for input-only operation. Concurrent triggers are coalesced, with at most four requests in progress.
+- **Input msg** sets what happens to the message that asked for a check. The Output 1 summary of a check started by a message carries that message; messages received while a check is running are coalesced and get no summary of their own. _Put it in msg.previousInputMessage_ (default): the summary is a new message, and the input message is in `msg.previousInputMessage`. _Keep its properties and add the summary_: the output is the input message, with `payload`, `devices`, the counts, `checkedAt` and `topic` (if the node has one) set by the node. Summaries of scheduled checks and Output 2 messages are not affected. Devices have a minimum five-second gap between checks; HTTP 401/403/429/503 applies a 30-second pause, including manual triggers.
 - **Output 1 — All devices available (AND)** emits one summary for the whole group after each cycle, with a `devices` array and `total`, `available`, `unavailable`, `unknown` counts. Each array entry also has top-level `name` and `ip` fields, for example `name: "Network Speaker", ip: "192.168.1.17"`. `ip` contains the configured address without its port or IPv6 brackets; hostnames are retained when configured. `msg.payload` is **true** if all devices are confirmed available, **false** if any is confirmed unavailable, or **null** while initial checks are still inconclusive and none is confirmed unavailable.
 - **Output 2 — Per-device status** emits separate messages for individual devices on their initial confirmed status and subsequent changes. `msg.payload` describes **only the device identified by `msg.device.id`**, with its name in `msg.device.name`: **true** when available, **false** when unavailable. Other devices whose states remain unchanged emit nothing. Use this output for individual disconnection/recovery notifications, routing by `msg.device.id`. Disable **only initial status and changes for each device** to emit every fresh check once the initial state has been confirmed. Messages for different devices can arrive in any order.
 
@@ -388,6 +389,11 @@ There are now 2 modes:</br>
 
 In both modes, request/connection errors are sent on PIN 2.</br>
 
+The **Trigger** option sets which messages move the camera: _msg.payload = true_ (default; an object with `channelID`/`PTZPreset` works too) or _Any message_.</br>
+The **Input msg** option sets what happens to the message that moved the camera:</br>
+- _Put it in msg.previousInputMessage_ (default): the output is a new message, and the input message is in **msg.previousInputMessage**.</br>
+- _Keep its properties and add the result_: the output is the input message, with **msg.payload**, **msg.channelID**, **msg.PTZPreset**, the camera position and **msg.topic** (if the node has a topic) set by the node. Every other property of the input message is kept.</br>
+
 **Input**
 
 ```javascript
@@ -652,7 +658,10 @@ The node outputs the image in in mamy formats on PIN 1, otherwise an error on PI
 _base64 JPG string format_, ready for the UI Dashboard.</br>
 _JPG Buffer_, ready to be sent as email attachment.</br>
 _pure base64 format_, for many other uses.</br>
-The Picture Node now passes through the input message, in the property **msg.previousInputMessage**</br>
+The **Trigger** option sets which messages take a picture: _msg.payload = true_ (default) or _Any message_.</br>
+The **Input msg** option sets what happens to the message that asked for the picture:</br>
+- _Put it in msg.previousInputMessage_ (default): the output is a new message, and the input message is in **msg.previousInputMessage**.</br>
+- _Keep its properties and add the picture_: the output is the input message, with **msg.payload**, **msg.base64**, **msg.forEmail** and **msg.topic** (if the node has a topic) set by the node. Every other property of the input message is kept.</br>
 
 **Input**
 
@@ -916,7 +925,10 @@ return msg;
 
 **Output**
 
-The node will return the response from the camera.
+The node will return the response from the camera.<br/>
+The **Input msg** option sets what happens to the message that sent the request:<br/>
+- _Put it in msg.previousInputMessage_ (default): the response is a new message, and the input message is in **msg.previousInputMessage**.<br/>
+- _Keep its properties and add the response_: the output is the input message, with **msg.payload** (the response) and **msg.topic** (if the node has a name) set by the node. Every other property of the input message is kept.
 <br/>
 For example, if you wish to know if your camera has motion detect enable, just pass this to the node<br/>
 

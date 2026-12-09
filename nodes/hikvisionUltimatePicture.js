@@ -2,6 +2,7 @@
 module.exports = function (RED) {
 
 	const jimp = require("jimp"); // Resize
+	const { normalizeInputMessageMode, normalizeTrigger, withInputMessage } = require("./utils/inputMessage");
 
 
 	function hikvisionUltimatePicture(config) {
@@ -17,6 +18,16 @@ module.exports = function (RED) {
 		node.pictureAltezza = 0;
 		node.urlImageCurrentIndex = config.urlImageCurrentIndex === undefined ? 0 : config.urlImageCurrentIndex; // Stores the valid URL
 		node.previousInputMessage = {}; // 01/09/2022 previous msg input to be passet to the output
+		// 09/12/2026 Input message handling and trigger (issue #107)
+		node.inputMessageMode = normalizeInputMessageMode(config.inputMessageMode);
+		node.trigger = normalizeTrigger(config.trigger);
+
+		// A caller bound to one input message, so the response of each request carries its own input message
+		node.callerFor = (inputMsg) => {
+			const caller = Object.create(node);
+			caller.sendPayload = (_msg) => node.sendPayload(_msg, inputMsg);
+			return caller;
+		};
 
 		node.setNodeStatus = ({ fill, shape, text }) => {
 			var dDate = new Date();
@@ -229,17 +240,21 @@ module.exports = function (RED) {
 
 
 		// Called from config node, to send output to the flow
-		node.sendPayload = (_msg) => {
+		node.sendPayload = (_msg, _inputMsg) => {
 			if (_msg === null || _msg === undefined) return;
 
 			if (_msg.type !== undefined && _msg.type === 'img') {
 				// Coming from an event containing an image
 				return;
 			}
-			// 01/09/2022 Add the previous input message
-			_msg.previousInputMessage = node.previousInputMessage;
 			_msg.topic = node.topic;
-			if (_msg.hasOwnProperty("errorDescription")) { node.send([null, _msg]); return; }; // It's a connection error/restore comunication.
+			// 01/09/2022 Add the previous input message. 09/12/2026 the one of this request, or mixed into the output (issue #107)
+			const addInput = (outMsg) => {
+				if (_inputMsg !== undefined) return withInputMessage(node.inputMessageMode, _inputMsg, outMsg);
+				if (node.inputMessageMode === "previousInputMessage") outMsg.previousInputMessage = node.previousInputMessage;
+				return outMsg;
+			};
+			if (_msg.hasOwnProperty("errorDescription")) { node.send([null, addInput(_msg)]); return; }; // It's a connection error/restore comunication.
 			if (!_msg.hasOwnProperty("payload") || (_msg.hasOwnProperty("payload") && _msg.payload === undefined)) return;
 
 			// 07/04/2021 The server has got a wrong response from camera/NVR
@@ -251,7 +266,7 @@ module.exports = function (RED) {
 				//console.log("BANANA FIGA NON VA CON", node.urlImage[node.urlImageCurrentIndex]);
 				if (node.server.debug) RED.log.info("BANANA TRYING GETTING IMAGE WITH", node.urlImage[node.urlImageCurrentIndex]);
 				//console.log("BANANA PROVA CON", node.urlImage[node.urlImageCurrentIndex]);
-				node.server.request(node, "GET", node.urlImage[node.urlImageCurrentIndex], null); // Hybrid NVR get image from an IP camera
+				node.server.request(_inputMsg !== undefined ? node.callerFor(_inputMsg) : node, "GET", node.urlImage[node.urlImageCurrentIndex], null); // Hybrid NVR get image from an IP camera
 
 				return;
 			}
@@ -270,10 +285,7 @@ module.exports = function (RED) {
 
 
 			getPicture(_msg.payload).then(data => {
-				_msg.payload = data.forUI;
-				_msg.forEmail = data.forEmail;
-				_msg.base64 = data.base64;
-				node.send(_msg, null);
+				node.send([addInput({ topic: _msg.topic, payload: data.forUI, forEmail: data.forEmail, base64: data.base64 }), null]);
 				node.setNodeStatus({ fill: "green", shape: "dot", text: "Picture received" });
 			}).catch(error => {
 				node.setNodeStatus({ fill: "red", shape: "dot", text: "GetBuffer error: " + error.message });
@@ -294,14 +306,13 @@ module.exports = function (RED) {
 			node.previousInputMessage = msg;
 			if (msg.hasOwnProperty("textoverlay")) node.textoverlay = msg.textoverlay;
 
-			if (msg.hasOwnProperty("payload") && msg.payload !== null && msg.payload !== undefined) {
-				if (msg.payload === true) {
-					try {
-						// Call the request, that then sends the result via node.sendPayload function
-						node.server.request(node, "GET", node.urlImage[node.urlImageCurrentIndex], null);
-					} catch (error) {
+			// 09/12/2026 Trigger: payload true, or any message (issue #107)
+			if (node.trigger === "any" || msg.payload === true) {
+				try {
+					// Call the request, that then sends the result via node.sendPayload function
+					node.server.request(node.callerFor(msg), "GET", node.urlImage[node.urlImageCurrentIndex], null);
+				} catch (error) {
 
-					}
 				}
 			}
 

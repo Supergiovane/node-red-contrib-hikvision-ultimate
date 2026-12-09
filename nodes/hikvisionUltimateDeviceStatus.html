@@ -49,7 +49,8 @@
             interval: { value: 30, required: true, validate: function (v) { return integerBetween(v, 0, 0) || integerBetween(v, 5, 86400); } },
             timeout: { value: 5, required: true, validate: function (v) { return integerBetween(v, 1, 60); } },
             failureThreshold: { value: 2, required: true, validate: function (v) { return integerBetween(v, 1, 10); } },
-            changesOnly: { value: true }
+            changesOnly: { value: true },
+            inputMessageMode: { value: 'previousInputMessage' }
     };
     // Node-RED exports arrays of config references, but its user counts,
     // subflow remapping and partial-deploy dependencies require scalar refs.
@@ -156,6 +157,13 @@
     <div class="form-row">
         <label style="width:auto" for="node-input-changesOnly"><input type="checkbox" id="node-input-changesOnly" style="width:auto;margin-right:8px"> Output 2: only initial status and changes for each device</label>
     </div>
+    <div class="form-row">
+        <label for="node-input-inputMessageMode"><i class="fa fa-sign-in"></i> Input msg</label>
+        <select id="node-input-inputMessageMode" style="width:70%">
+            <option value="previousInputMessage">Put it in msg.previousInputMessage (DEFAULT)</option>
+            <option value="merge">Keep its properties and add the summary</option>
+        </select>
+    </div>
     <div class="form-tips" style="margin-bottom:8px">
         <b>Output 1 — All devices (AND):</b> one summary per cycle. Its payload is true when every selected device has confirmed availability, false when any is confirmed unavailable, or null while the initial result is pending.<br>
         <b>Output 2 — Individual devices:</b> each message describes one device. Use <code>msg.device.id</code> or <code>msg.device.name</code> to identify it.
@@ -167,6 +175,7 @@
     <p>Checks up to 64 configured Hikvision devices by reading <code>/ISAPI/System/deviceInfo</code>. Supports Camera/NVR, AX Pro, Doorbell, ANPR, Speaker and Access Control configurations in global scope or the same flow/subflow.</p>
     <p><b>Checks:</b> a complete HTTP 2xx response containing valid XML or JSON <code>DeviceInfo</code> is required. Empty bodies, login pages, malformed or truncated responses and HTTP errors fail the check. Each request has a total timeout and a 1 MiB response limit. HTTPS uses the same self-signed certificate policy as the other Hikvision Ultimate nodes.</p>
     <p><b>Input:</b> any message starts a check. Triggers received during a cycle do not queue more requests. Each device is checked at most once every 5 seconds, or every 30 seconds after HTTP 401/403/429/503. Summaries include the actual last check time for each device.</p>
+    <p><b>Input msg:</b> what to do with the message that asked for a check. The Output 1 summary of a check started by a message carries that message; messages received while a check is running are coalesced and get no summary of their own. <i>Put it in msg.previousInputMessage</i>: the summary is a new message, the input message is in <code>msg.previousInputMessage</code>. <i>Keep its properties and add the summary</i>: the output is the input message, with <code>payload</code>, <code>devices</code>, the counts, <code>checkedAt</code> and <code>topic</code> (if the node has one) set by the node. Summaries of scheduled checks and Output 2 messages are not affected.</p>
     <p><b>Scheduling:</b> by default, the first check starts one second after deploy. Subsequent cycles start 30 seconds after the previous cycle finishes. Set the interval to 0 for input-only operation. Up to four devices are checked concurrently.</p>
     <p><b>Output 1 — All devices available (AND):</b> emitted after every cycle, with a <code>devices</code> array and <code>total</code>, <code>available</code>, <code>unavailable</code>, <code>unknown</code> counts. Each array entry also includes top-level <code>name</code> and <code>ip</code> fields. <code>ip</code> is the configured address without its port or IPv6 brackets; configured hostnames are retained. <code>msg.payload</code> is true when all devices have confirmed availability, false when any is confirmed unavailable, and null while any initial status is unknown and none is confirmed unavailable. During the failure threshold grace period, inspect <code>reachable</code> for the latest individual result.</p>
     <p><b>Output 2 — Per-device status:</b> emits separate messages for individual devices. Every message identifies its device with <code>msg.device.id</code>, <code>msg.device.name</code> and <code>msg.device.host</code>. Use this output to handle each device's disconnection or recovery, for example with a Switch node on <code>msg.device.id</code>.</p>

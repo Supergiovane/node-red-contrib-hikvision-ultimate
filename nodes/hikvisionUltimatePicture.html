@@ -17,7 +17,9 @@
 			textoverlayXY: { value: "0,0" },
 			textoverlayWH: { value: "0,0" },
 			textoverlayFont: { value: "FONT_SANS_32_WHITE" },
-			urlImageCurrentIndex: { value: 0 }
+			urlImageCurrentIndex: { value: 0 },
+			trigger: { value: "true" },
+			inputMessageMode: { value: "previousInputMessage" }
 		},
 		inputs: 1,
 		outputs: 2,
@@ -190,6 +192,20 @@
         <input type="text" id="node-input-topic" placeholder="Node's own topic">
 	</div>
 	<div class="form-row">
+        <label for="node-input-trigger"><i class="fa fa-bolt"></i> Trigger</label>
+		<select id="node-input-trigger">
+			<option value="true">msg.payload = true (DEFAULT)</option>
+			<option value="any">Any message</option>
+		</select>
+	</div>
+	<div class="form-row">
+        <label for="node-input-inputMessageMode"><i class="fa fa-sign-in"></i> Input msg</label>
+		<select id="node-input-inputMessageMode">
+			<option value="previousInputMessage">Put it in msg.previousInputMessage (DEFAULT)</option>
+			<option value="merge">Keep its properties and add the picture</option>
+		</select>
+	</div>
+	<div class="form-row">
         <label for="node-input-channelID"><i class="fa fa-tasks"></i> Camera</label>
 		<select id="node-input-channelID">
 			<option value="1">1 (DEFAULT)</option>
@@ -327,6 +343,12 @@
 	</p>
 	<p>
 		The node outputs the picture on PIN 1 and a connection ERROR on PIN 2 (true if the node is DISCONNECTED to the server, otherwise false IF IT'S RECONNECTED).
+	</p>
+	<p>
+		<b>Trigger</b>: take a picture only when <code>msg.payload</code> is <code>true</code>, or with any message.<br/>
+		<b>Input msg</b>: what to do with the message that asked for the picture.<br/>
+		<i>Put it in msg.previousInputMessage</i>: the output is a new message, the input message is in <code>msg.previousInputMessage</code>.<br/>
+		<i>Keep its properties and add the picture</i>: the output is the input message, with <code>payload</code>, <code>base64</code>, <code>forEmail</code> and <code>topic</code> (if the node has one) set by the node.
 	</p>
 	
 </script>

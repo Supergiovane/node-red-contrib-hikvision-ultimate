@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const { EventEmitter } = require('node:events');
 const helper = require('../nodes/utils/deviceReachability');
+const inputMessage = require('../nodes/utils/inputMessage');
 const source = fs.readFileSync(require.resolve('../nodes/hikvisionUltimateDeviceStatus.js'), 'utf8');
 
 function setup(t, config = {}, handler) {
@@ -31,7 +32,7 @@ function setup(t, config = {}, handler) {
     };
     const ids = config.devices || ['one', 'two'];
     if (Array.isArray(ids)) ids.forEach(id => app.nodes.set(id, { id, name: 'Camera ' + id, host: 'camera-' + id, type: 'Hikvision-config', credentials: { password: 'private' } }));
-    const RED = { nodes: {
+    const RED = { util: { cloneMessage: msg => structuredClone(msg) }, nodes: {
         registerType(type, ctor) { assert.equal(type, 'hikvisionUltimateDeviceStatus'); Constructor = ctor; },
         getNode(id) { return app.nodes.get(id); },
         createNode(node) {
@@ -44,7 +45,10 @@ function setup(t, config = {}, handler) {
             node.error = message => app.errors.push(message);
         }
     } };
-    const context = { module: { exports: {} }, require() { return { ...helper, createDeviceProbe(options) { app.probeOptions = options; return probe; } }; }, Date: TestDate,
+    const context = { module: { exports: {} }, require(name) {
+            if (name.endsWith('/inputMessage')) return inputMessage;
+            return { ...helper, createDeviceProbe(options) { app.probeOptions = options; return probe; } };
+        }, Date: TestDate,
         setTimeout(fn, ms) { const id = ++timerID; app.timers.set(id, { fn, at: app.now + ms }); return id; },
         clearTimeout(id) { app.timers.delete(id); }
     };

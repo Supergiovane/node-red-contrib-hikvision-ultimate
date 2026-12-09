@@ -1,6 +1,7 @@
 'use strict';
 
 const { createDeviceProbe, selectedDevices, DEVICE_TYPES, MAX_DEVICES } = require('./utils/deviceReachability');
+const { normalizeInputMessageMode, withInputMessage } = require('./utils/inputMessage');
 
 module.exports = function (RED) {
     function DeviceStatus(config) {
@@ -15,6 +16,8 @@ module.exports = function (RED) {
         const failureThreshold = setting(config.failureThreshold, 2);
         const changesOnly = config.changesOnly !== false;
         const topic = config.topic || config.name || '';
+        // 09/12/2026 Input message handling (issue #107): the PIN 1 summary carries the input message that started the check
+        const inputMessageMode = normalizeInputMessageMode(config.inputMessageMode);
         let closed = false, running = null, timer = null;
         const states = new Map(ids.map(id => [id, { id, available: null, failures: 0, lastSuccess: null, nextCheck: 0, result: null, instance: null }]));
 
@@ -88,7 +91,7 @@ module.exports = function (RED) {
             }
         }
 
-        async function cycle() {
+        async function cycle(inputMsg) {
             const pending = [...states.values()];
             let index = 0;
             await Promise.all(Array.from({ length: Math.min(4, pending.length) }, async () => {
@@ -104,15 +107,16 @@ module.exports = function (RED) {
             const available = devices.filter(device => device.available === true).length;
             const unavailable = devices.filter(device => device.available === false).length;
             const unknown = devices.length - available - unavailable;
-            node.send([{ topic, payload: unavailable ? false : unknown ? null : true, devices, total: devices.length, available, unavailable, unknown, checkedAt: new Date().toISOString() }, null]);
+            const summary = { topic, payload: unavailable ? false : unknown ? null : true, devices, total: devices.length, available, unavailable, unknown, checkedAt: new Date().toISOString() };
+            node.send([withInputMessage(inputMessageMode, inputMsg, summary), null]);
             updateStatus();
         }
 
-        function run() {
+        function run(inputMsg) {
             if (closed || !valid || running) return running || Promise.resolve();
             clearTimeout(timer);
             timer = null;
-            running = cycle().catch(() => {
+            running = cycle(inputMsg).catch(() => {
                 if (!closed) { node.status({ fill: 'red', shape: 'ring', text: 'Device check failed' }); node.error('Unable to complete device checks'); }
             }).finally(() => {
                 running = null;
@@ -123,7 +127,7 @@ module.exports = function (RED) {
 
         node.on('input', (msg, send, done) => {
             if (running) { if (done) done(); return; }
-            run().then(() => { if (done) done(); });
+            run(msg).then(() => { if (done) done(); });
         });
         node.on('close', (removed, done) => {
             if (typeof removed === 'function') done = removed;
